@@ -19,7 +19,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from agent import store
@@ -187,7 +187,9 @@ app = FastAPI(title="Trading Analysis Agent", docs_url="/api/docs", lifespan=_li
 # ---------------------------------------------------------------- pages
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    # Not FileResponse: its ETag is mtime + size, and Vercel gives every file the same mtime,
+    # so a same-size edit would look unchanged and browsers would keep the old page.
+    return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/state")
