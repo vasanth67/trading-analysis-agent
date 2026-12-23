@@ -37,7 +37,7 @@ class Settings:
     alert_interval_min: int = field(default_factory=lambda: int(_env("ALERT_INTERVAL_MIN", "15")))
     scheduler: bool = field(default_factory=lambda: _env("SCHEDULER", "on").lower() in ("on", "1", "true"))
 
-    # Read-only public deployment (set by api/index.py on Vercel)
+    # Read-only public deployment (set by index.py on Vercel)
     hosted: bool = field(default_factory=lambda: _env("HOSTED", "off").lower() in ("on", "1", "true"))
 
     # Data

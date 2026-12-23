@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent
 DATA = Path("/tmp/trading-agent")
 DATA.mkdir(parents=True, exist_ok=True)
 os.environ.update(DATA_DIR=str(DATA), HOSTED="on", SCHEDULER="off")

@@ -100,7 +100,7 @@ Without the dashboard running, schedule with cron instead (`SCHEDULER=off` in `.
 
 ## Public deployment (Vercel)
 
-The hosted site is a **read-only** version of the same dashboard (`api/index.py`):
+The hosted site is a **read-only** version of the same dashboard (`index.py`):
 
 | | Local | Vercel |
 |---|---|---|
@@ -145,5 +145,5 @@ failure without re-downloading prices**, alerts firing once per day, and the web
 | `agent/analysis/sentiment.py` | LLM headline sentiment |
 | `agent/analysis/backtest.py` | Strategies and backtest metrics |
 | `agent/web/` | Dashboard (FastAPI + one HTML page) and the scheduler |
-| `api/index.py`, `vercel.json`, `hosted/` | Vercel entry point, config and the published snapshot |
+| `index.py`, `vercel.json`, `hosted/` | Vercel entry point, config and the published snapshot |
 | `config/watchlist.yaml` | Seed watchlist, alert thresholds, score weights |

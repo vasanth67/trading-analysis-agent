@@ -120,7 +120,7 @@
   .err { color: var(--down); font-size: 13px; }
   .disclaimer { font-size: 12px; color: var(--faint); padding: 0 28px 24px; }
   .hidden, .hosted .local { display: none !important; }
-  @media (max-width: 1100px) { .grid, .two { grid-template-columns: 1fr; } header, nav, main { padding-left: 14px; padding-right: 14px; } }
+  @media (max-width: 1320px) { .grid, .two { grid-template-columns: 1fr; } header, nav, main { padding-left: 14px; padding-right: 14px; } }
 </style>
 </head>
 <body>
@@ -368,8 +368,8 @@ async function loadWatchlist() {
   $("#btSyms").replaceChildren(...WL.map(r => h("option", { value: r.symbol })));
 }
 function renderWatchlist() {
-  const cols = [["symbol", "Ticker"], ["price", "Price", 1], ["change_pct", "Day", 1], ["ret_20d", "20 d", 1], ["", "60 d"],
-    ["rsi", "RSI", 1], ["trend", "Trend"], ["score", "Signal", 1], ["", ""]];
+  const cols = [["symbol", "Ticker"], ["price", "Price", 1], ["change_pct", "Day", 1], ["score", "Signal", 1],
+    ["ret_20d", "20 d", 1], ["", "60 d"], ["rsi", "RSI", 1], ["trend", "Trend"], ["", ""]];
   const head = h("thead", {}, h("tr", {}, cols.map(([k, n, num]) => h("th", {
     class: num ? "num" : "", onclick: k ? () => { SORT = SORT === k ? "-" + k : k; renderWatchlist(); } : null,
   }, n, SORT === k ? " ↑" : SORT === "-" + k ? " ↓" : ""))));
@@ -381,11 +381,11 @@ function renderWatchlist() {
       h("td", { class: "sym" }, r.symbol, h("small", {}, r.name && r.name !== r.symbol ? r.name : (r.class || ""))),
       h("td", { class: "num" }, price(r.price), " ", h("span", { class: "faint" }, r.currency || "")),
       h("td", { class: "num " + cls(r.change_pct) }, pct(r.change_pct)),
+      h("td", { class: "num" }, scoreTag(r.score, r.label), scoreBar(r.score)),
       h("td", { class: "num " + cls(r.ret_20d) }, pct(r.ret_20d)),
       h("td", {}, sparkline(r.spark || [])),
       h("td", { class: "num" }, fmt(r.rsi, 0)),
       h("td", { class: "muted" }, r.trend || "—"),
-      h("td", { class: "num" }, scoreTag(r.score, r.label), scoreBar(r.score)),
       h("td", {}, delBtn(r.symbol)));
   if (SORT) {
     const k = SORT.replace("-", ""), dir = SORT.startsWith("-") ? -1 : 1;
