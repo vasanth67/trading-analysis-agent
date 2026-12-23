@@ -87,7 +87,7 @@ def cmd_snapshot(args):
         for n in a.get("news") or []:
             n.pop("summary", None)  # publish headlines + links, not the publishers' text
         dst.execute("UPDATE analyses SET data = ? WHERE symbol = ?", (json.dumps(a), sym))
-    dst.execute("DELETE FROM kv WHERE k LIKE 'thread:%' OR k = 'report_failed'")
+    dst.execute("DELETE FROM kv WHERE k LIKE 'thread:%' OR k IN ('report_failed', 'last_scan')")
     dst.commit()
     dst.execute("VACUUM")
     dst.close()
