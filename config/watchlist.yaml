@@ -1,0 +1,30 @@
+# Seed watchlist. On first run it is copied into the database; after that, add or remove
+# tickers from the dashboard (or `python -m agent.cli watch add TCS.NS`).
+# Symbols are Yahoo Finance symbols:
+#   NSE: RELIANCE.NS   BSE: 500325.BO   US: AAPL   crypto: BTC-USD
+#   forex: USDINR=X    commodities (futures): GC=F gold, CL=F crude, SI=F silver
+watchlist:
+  india:   [RELIANCE.NS, TCS.NS, HDFCBANK.NS, INFY.NS, ^NSEI]
+  us:      [AAPL, MSFT, NVDA, ^GSPC]
+  crypto:  [BTC-USD, ETH-USD, SOL-USD]
+  fx_commodities: [USDINR=X, GC=F, CL=F]
+
+# Alert rules. An alert fires once per ticker, rule and trading day.
+alerts:
+  rsi_low: 30               # RSI crosses below -> oversold
+  rsi_high: 70              # RSI crosses above -> overbought
+  volume_spike: 2.0         # volume vs 20-day average
+  big_move_pct:             # one-day move that counts as big
+    equity: 3.0
+    index: 2.0
+    crypto: 6.0
+    fx_commodities: 1.5
+  earnings_within_days: 7
+  negative_sentiment: -0.5  # news sentiment (-1..1) at or below this
+
+# Weights of the combined score. Missing parts (e.g. fundamentals for crypto) are
+# left out and the rest re-weighted.
+weights:
+  technical: 0.6
+  sentiment: 0.2
+  fundamentals: 0.2

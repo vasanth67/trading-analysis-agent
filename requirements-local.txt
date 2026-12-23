@@ -1,0 +1,11 @@
+-r requirements.txt
+
+# Orchestration (same as faceless-agent)
+langgraph>=0.6
+langgraph-checkpoint-sqlite>=2.0
+langchain-core>=0.3
+langchain-ollama>=0.3          # free local LLM (default)
+langchain-google-genai>=2.1    # optional: Gemini free tier
+
+# Dev
+pytest>=8.0

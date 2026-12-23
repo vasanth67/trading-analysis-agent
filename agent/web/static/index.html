@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Analysis Agent</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --border: #e3e6eb;
+    --text: #15181d; --muted: #5d6573; --faint: #8b93a1; --grid: #eceef2;
+    --accent: #4f46e5; --accent-soft: #eef0ff; --accent-text: #ffffff;
+    --up: #0f8a5f; --up-soft: #e6f6ef; --down: #c2352b; --down-soft: #fdecea;
+    --info: #a16207; --info-soft: #fdf4e3;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894;
+    --radius: 12px; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0e1014; --surface: #161920; --surface-2: #1d212a; --border: #2a2f3a;
+      --text: #e9ecf1; --muted: #a2aab8; --faint: #737b89; --grid: #232731;
+      --accent: #8b85ff; --accent-soft: #24234a; --accent-text: #0e1014;
+      --up: #4fd1a0; --up-soft: #10291f; --down: #ff7b70; --down-soft: #331614;
+      --info: #f2c25b; --info-soft: #2e2512;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  header { padding: 18px 28px 6px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  h2 { font-size: 15px; margin: 0; }
+  h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); white-space: nowrap; }
+  .pill b { color: var(--text); font-weight: 600; }
+  .pill.on::before, .pill.off::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .pill.on::before { background: var(--up); } .pill.off::before { background: var(--down); }
+
+  nav { display: flex; gap: 4px; padding: 10px 28px 0; border-bottom: 1px solid var(--border); }
+  nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 12px; color: var(--muted); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  nav button .badge { margin-left: 6px; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--down); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+
+  main { padding: 16px 28px 32px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 16px; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card > .hd { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .card > .bd { padding: 16px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); } .mono { font-family: var(--mono); }
+  .empty { text-align: center; padding: 28px 16px; color: var(--muted); }
+
+  button { font: inherit; font-weight: 600; font-size: 13px; border-radius: 8px; padding: 6px 12px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  button:hover:not(:disabled) { background: var(--surface-2); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 500; }
+  input, select { font: inherit; font-size: 13px; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label.f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.sel { background: var(--surface-2); }
+  tr.grp td { background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 5px 10px; cursor: default; }
+  .sym { font-weight: 600; } .sym small { display: block; font-weight: 400; color: var(--faint); font-size: 11px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .tag.bull { background: var(--up-soft); color: var(--up); } .tag.bear { background: var(--down-soft); color: var(--down); }
+  .tag.neu { background: var(--surface-2); color: var(--muted); } .tag.info { background: var(--info-soft); color: var(--info); }
+  .scorebar { position: relative; width: 70px; height: 6px; border-radius: 3px; background: var(--surface-2); display: inline-block; vertical-align: middle; margin-left: 6px; }
+  .scorebar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .scorebar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--faint); }
+
+  .alert { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 10px 16px; border-bottom: 1px solid var(--grid); }
+  .alert.unseen { background: var(--accent-soft); }
+  .alert > .tag { align-self: start; margin-top: 1px; }
+  .alert .meta { grid-column: 2; font-size: 12px; color: var(--faint); }
+  .alerts { max-height: 520px; overflow: auto; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .kpi { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; }
+  .kpi span { display: block; font-size: 11px; color: var(--muted); }
+  .kpi b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  ul.reasons { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .news a { color: var(--text); text-decoration: none; } .news a:hover { text-decoration: underline; }
+  .news li { margin-bottom: 8px; } .news ul { padding-left: 18px; margin: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .note { font-size: 14px; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 6px 10px; font-size: 12px; white-space: nowrap; display: none; z-index: 3; }
+  .chart .tip .d { color: var(--muted); margin-bottom: 2px; }
+  .chart .tip .r { display: flex; align-items: center; gap: 6px; }
+  .chart .tip .r i { width: 12px; height: 2px; display: inline-block; border-radius: 1px; }
+  .chart .tip .r b { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 14px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 5px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  details .scroll { max-height: 240px; overflow: auto; margin-top: 6px; }
+
+  .log { font-family: var(--mono); font-size: 11.5px; max-height: 220px; overflow: auto; padding: 10px 14px; color: var(--muted); }
+  .log div { white-space: pre-wrap; word-break: break-word; }
+  .log .WARNING { color: var(--info); } .log .ERROR { color: var(--down); }
+  .job { font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .spin { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .err { color: var(--down); font-size: 13px; }
+  .disclaimer { font-size: 12px; color: var(--faint); padding: 0 28px 24px; }
+  .hidden, .hosted .local { display: none !important; }
+  @media (max-width: 1100px) { .grid, .two { grid-template-columns: 1fr; } header, nav, main { padding-left: 14px; padding-right: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trading Analysis Agent <small>Technicals · news sentiment · fundamentals · alerts · backtests</small></h1>
+  <div class="row">
+    <div class="pills" id="pills"></div>
+    <button id="btnScan" class="local">Scan now</button>
+    <button class="primary local" id="btnReport">Run daily report</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="watch" class="active">Watchlist</button>
+  <button data-tab="report">Daily report</button>
+  <button data-tab="alerts">Alerts <span class="badge hidden" id="badge"></span></button>
+  <button data-tab="backtest">Backtest</button>
+</nav>
+
+<main>
+  <!-- Watchlist -->
+  <section id="tab-watch" class="grid">
+    <div class="col">
+      <div class="card">
+        <div class="hd">
+          <h2>Watchlist</h2>
+          <form class="row local" id="addForm">
+            <input id="addSym" placeholder="TCS.NS, AAPL, BTC-USD, USDINR=X" size="26" aria-label="Ticker symbol">
+            <input id="addGrp" placeholder="group" size="9" aria-label="Group" value="custom">
+            <button type="submit">Add</button>
+          </form>
+        </div>
+        <div id="addErr" class="err hidden" style="padding:8px 16px 0"></div>
+        <div style="overflow-x:auto"><table id="wl"></table></div>
+      </div>
+      <div class="card hidden" id="detail"></div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="hd"><h2>Latest alerts</h2><button class="link" id="seeAll">See all</button></div>
+        <div class="alerts" id="alertsMini"></div>
+      </div>
+      <div class="card local">
+        <div class="hd"><h2>Activity</h2><div class="job" id="job"></div></div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Report -->
+  <section id="tab-report" class="hidden">
+    <div class="card">
+      <div class="hd"><h2 id="repTitle">Daily report</h2><select id="repDay" aria-label="Report day"></select></div>
+      <div class="bd" id="repBody"></div>
+    </div>
+  </section>
+
+  <!-- Alerts -->
+  <section id="tab-alerts" class="hidden">
+    <div class="card">
+      <div class="hd"><h2>All alerts</h2><button id="markRead" class="local">Mark all read</button></div>
+      <div id="alertsAll"></div>
+    </div>
+  </section>
+
+  <!-- Backtest -->
+  <section id="tab-backtest" class="hidden">
+    <div class="card">
+      <div class="hd"><h2>Backtest a strategy</h2></div>
+      <div class="bd">
+        <form class="row" id="btForm" style="align-items:flex-end">
+          <label class="f">Ticker <input id="btSym" value="RELIANCE.NS" size="14" list="btSyms"></label>
+          <datalist id="btSyms"></datalist>
+          <label class="f">Strategy <select id="btStrat"></select></label>
+          <span class="row" id="btParams"></span>
+          <label class="f">History <select id="btPeriod"><option>1y</option><option>2y</option><option selected>5y</option><option>10y</option><option>max</option></select></label>
+          <label class="f">Fee per trade (bps) <input id="btFee" type="number" value="10" min="0" max="500" style="width:90px"></label>
+          <button class="primary" type="submit">Run backtest</button>
+        </form>
+        <p class="muted" id="btHelp" style="margin:10px 0 0"></p>
+        <div id="btOut" style="margin-top:16px"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<p class="disclaimer">Automated analysis for research only. Not investment advice. Prices from Yahoo Finance may be delayed. Past backtest results don't predict future returns.</p>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail ? (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail)) : r.statusText);
+  return j;
+};
+// Safe DOM builder: text always goes through textContent (news titles etc. are untrusted).
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "style") el.style.cssText = v;
+    else el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return el;
+}
+const fmt = (v, d = 2) => v == null ? "—" : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v, d = 1) => v == null ? "—" : (v > 0 ? "+" : "") + fmt(v, d) + "%";
+const cls = v => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
+const price = (v) => v == null ? "—" : fmt(v, Math.abs(v) < 10 ? 4 : 2);
+
+function scoreTag(score, label) {
+  if (score == null) return h("span", { class: "tag neu" }, "n/a");
+  const c = score >= 15 ? "bull" : score <= -15 ? "bear" : "neu";
+  const icon = score >= 15 ? "▲" : score <= -15 ? "▼" : "■";
+  return h("span", { class: "tag " + c, title: "Combined score " + score }, icon, " ", label || "", " ", h("span", { class: "mono" }, score > 0 ? "+" + score : score));
+}
+function scoreBar(score) {
+  const bar = h("span", { class: "scorebar", "aria-hidden": "true" });
+  if (score != null) {
+    const w = Math.abs(score) / 2;
+    bar.append(h("i", { style: `left:${score >= 0 ? 50 : 50 - w}%;width:${w}%;background:var(${score >= 0 ? "--up" : "--down"})` }));
+  }
+  return bar;
+}
+const sevTag = s => h("span", { class: "tag " + (s === "bullish" ? "bull" : s === "bearish" ? "bear" : "info") },
+  s === "bullish" ? "▲ Bullish" : s === "bearish" ? "▼ Bearish" : "● Info");
+
+/* ------------------------------------------------------------ line chart
+   One y-axis, thin 2px lines, legend + end labels, crosshair snapping to the nearest date,
+   one tooltip listing every series. */
+function lineChart({ dates, series, width = 760, height = 240, refs = [], yMin, yMax, fmtY = v => fmt(v), pctAxis = false }) {
+  const wrap = h("div", { class: "chart" });
+  if (series.length > 1) wrap.append(h("div", { class: "legend" }, series.map(s => h("span", {}, h("i", { style: "background:" + s.color }), s.name))));
+  const W = Math.max(320, Math.round(width)), H = height, m = { l: 8, r: series.length > 1 ? 120 : 64, t: 8, b: 22 };
+  const all = series.flatMap(s => s.values).filter(v => v != null);
+  let lo = yMin ?? Math.min(...all), hi = yMax ?? Math.max(...all);
+  if (yMin == null) { const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad; }
+  const x = i => m.l + (i / Math.max(1, dates.length - 1)) * (W - m.l - m.r);
+  const y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const NS = "http://www.w3.org/2000/svg";
+  const s = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": series.map(q => q.name).join(", ") + " chart" });
+  // grid + y ticks (right side)
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (hi - lo) * i / ticks, yy = y(v);
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: yy, y2: yy, stroke: "var(--grid)", "stroke-width": 1 }));
+    const t = s("text", { x: W - 2, y: yy + 4, fill: "var(--faint)", "font-size": 11, "text-anchor": "end" }); t.textContent = fmtY(v); svg.append(t);
+  }
+  for (const r of refs) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: y(r.v), y2: y(r.v), stroke: "var(--faint)", "stroke-dasharray": "3 3", "stroke-width": 1 }));
+    const t = s("text", { x: m.l + 4, y: y(r.v) - 4, fill: "var(--faint)", "font-size": 11 }); t.textContent = r.label; svg.append(t);
+  }
+  // x labels: ~5 dates
+  const n = dates.length, step = Math.max(1, Math.floor(n / 5));
+  for (let i = 0; i < n; i += step) {
+    const t = s("text", { x: x(i), y: H - 6, fill: "var(--faint)", "font-size": 11, "text-anchor": i === 0 ? "start" : "middle" });
+    t.textContent = new Date(dates[i]).toLocaleDateString(undefined, { month: "short", year: "2-digit" }); svg.append(t);
+  }
+  // lines
+  const ends = [];
+  for (const q of series) {
+    let d = "", pen = false;
+    q.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true; });
+    svg.append(s("path", { d, fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    const li = q.values.map((v, i) => v == null ? -1 : i).filter(i => i >= 0).pop();
+    if (li != null && series.length > 1 && series.length <= 4) ends.push({ y: y(q.values[li]), name: q.short || q.name });
+  }
+  // direct end labels, nudged apart (text ink, not series color)
+  if (series.length > 1) {
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+  }
+  // crosshair + tooltip
+  const hair = s("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" });
+  const dots = series.map(q => { const c = s("circle", { r: 4, fill: q.color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" }); return c; });
+  svg.append(hair, ...dots);
+  const hit = s("rect", { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: "transparent", tabindex: 0 });
+  svg.append(hit);
+  const tip = h("div", { class: "tip" });
+  const show = (i) => {
+    hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); hair.setAttribute("visibility", "visible");
+    tip.replaceChildren(h("div", { class: "d" }, new Date(dates[i]).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })),
+      ...series.map((q, k) => {
+        const v = q.values[i];
+        if (v == null) { dots[k].setAttribute("visibility", "hidden"); return h("div", { class: "r" }, h("i", { style: "background:" + q.color }), h("b", {}, "—"), h("span", { class: "muted" }, q.name)); }
+        dots[k].setAttribute("cx", x(i)); dots[k].setAttribute("cy", y(v)); dots[k].setAttribute("visibility", "visible");
+        return h("div", { class: "r" }, h("i", { style: "background:" + q.color }), h("b", {}, fmtY(v)), h("span", { class: "muted" }, q.name));
+      }));
+    tip.style.display = "block";
+    const box = svg.getBoundingClientRect(), px = x(i) / W * box.width;
+    tip.style.left = Math.min(Math.max(0, px + 12), box.width - tip.offsetWidth) + "px";
+    tip.style.top = (series.length > 1 ? 28 : 4) + "px";
+  };
+  const hide = () => { hair.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); tip.style.display = "none"; };
+  let cur = n - 1;
+  hit.addEventListener("pointermove", e => {
+    const box = svg.getBoundingClientRect(), vx = (e.clientX - box.left) / box.width * W;
+    cur = Math.round((vx - m.l) / (W - m.l - m.r) * (n - 1)); cur = Math.max(0, Math.min(n - 1, cur)); show(cur);
+  });
+  hit.addEventListener("pointerleave", hide);
+  hit.addEventListener("focus", () => show(cur)); hit.addEventListener("blur", hide);
+  hit.addEventListener("keydown", e => { if (e.key === "ArrowLeft") cur = Math.max(0, cur - 1); else if (e.key === "ArrowRight") cur = Math.min(n - 1, cur + 1); else return; e.preventDefault(); show(cur); });
+  for (const e of ends) { const t = s("text", { x: W - m.r + 6, y: e.y + 4, fill: "var(--text)", "font-size": 11, "font-weight": 600 }); t.textContent = e.name; t.style.pointerEvents = "none"; svg.append(t); }
+  wrap.append(svg, tip);
+  // table view
+  const rows = dates.map((d, i) => [d, ...series.map(q => q.values[i])]).slice(-60).reverse();
+  wrap.append(h("details", {}, h("summary", {}, "Data table (last 60)"), h("div", { class: "scroll" },
+    h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Date"), series.map(q => h("th", { class: "num" }, q.name)))),
+      h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, r[0]), r.slice(1).map(v => h("td", { class: "num" }, v == null ? "—" : fmtY(v))))))))));
+  return wrap;
+}
+function sparkline(values) {
+  const v = values.filter(x => x != null); if (v.length < 2) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), W = 80, H = 24;
+  const d = values.map((x, i) => x == null ? "" : (i ? "L" : "M") + (i / (values.length - 1) * W).toFixed(1) + " " + (H - 2 - (x - lo) / (hi - lo || 1) * (H - 4)).toFixed(1)).join("");
+  const up = v[v.length - 1] >= v[0];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", `var(${up ? "--up" : "--down"})`); p.setAttribute("stroke-width", 1.5);
+  svg.append(p); return svg;
+}
+
+/* ------------------------------------------------------------ tabs */
+let TAB = "watch";
+function setTab(t) {
+  TAB = t;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+  ["watch", "report", "alerts", "backtest"].forEach(k => $("#tab-" + k).classList.toggle("hidden", k !== t));
+  if (t === "report") loadReport();
+  if (t === "alerts") loadAlerts(true);
+  if (t === "backtest") loadStrategies();
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+$("#seeAll").addEventListener("click", () => setTab("alerts"));
+
+/* ------------------------------------------------------------ watchlist */
+let WL = [], SEL = null, SORT = null;
+async function loadWatchlist() {
+  WL = await api("/api/watchlist");
+  renderWatchlist();
+  $("#btSyms").replaceChildren(...WL.map(r => h("option", { value: r.symbol })));
+}
+function renderWatchlist() {
+  const cols = [["symbol", "Ticker"], ["price", "Price", 1], ["change_pct", "Day", 1], ["ret_20d", "20 d", 1], ["", "60 d"],
+    ["rsi", "RSI", 1], ["trend", "Trend"], ["score", "Signal", 1], ["", ""]];
+  const head = h("thead", {}, h("tr", {}, cols.map(([k, n, num]) => h("th", {
+    class: num ? "num" : "", onclick: k ? () => { SORT = SORT === k ? "-" + k : k; renderWatchlist(); } : null,
+  }, n, SORT === k ? " ↑" : SORT === "-" + k ? " ↓" : ""))));
+  let rows = [...WL];
+  const body = h("tbody");
+  const rowEl = r => r.pending
+    ? h("tr", {}, h("td", { class: "sym" }, r.symbol), h("td", { colspan: 7, class: "muted" }, "waiting for the next scan…"), h("td", {}, delBtn(r.symbol)))
+    : h("tr", { class: SEL === r.symbol ? "sel" : "", onclick: () => openTicker(r.symbol) },
+      h("td", { class: "sym" }, r.symbol, h("small", {}, r.name && r.name !== r.symbol ? r.name : (r.class || ""))),
+      h("td", { class: "num" }, price(r.price), " ", h("span", { class: "faint" }, r.currency || "")),
+      h("td", { class: "num " + cls(r.change_pct) }, pct(r.change_pct)),
+      h("td", { class: "num " + cls(r.ret_20d) }, pct(r.ret_20d)),
+      h("td", {}, sparkline(r.spark || [])),
+      h("td", { class: "num" }, fmt(r.rsi, 0)),
+      h("td", { class: "muted" }, r.trend || "—"),
+      h("td", { class: "num" }, scoreTag(r.score, r.label), scoreBar(r.score)),
+      h("td", {}, delBtn(r.symbol)));
+  if (SORT) {
+    const k = SORT.replace("-", ""), dir = SORT.startsWith("-") ? -1 : 1;
+    rows.sort((a, b) => ((a[k] ?? -1e9) > (b[k] ?? -1e9) ? 1 : (a[k] ?? -1e9) < (b[k] ?? -1e9) ? -1 : 0) * dir);
+    rows.forEach(r => body.append(rowEl(r)));
+  } else {
+    let g = null;
+    for (const r of rows) {
+      if (r.group !== g) { g = r.group; body.append(h("tr", { class: "grp" }, h("td", { colspan: 9 }, g.replace("_", " & ")))); }
+      body.append(rowEl(r));
+    }
+  }
+  if (!rows.length) body.append(h("tr", {}, h("td", { colspan: 9, class: "empty" }, "Add a ticker to start.")));
+  $("#wl").replaceChildren(head, body);
+}
+const delBtn = sym => h("button", { class: "link local", title: "Remove " + sym, "aria-label": "Remove " + sym, onclick: async e => {
+  e.stopPropagation(); if (!confirm("Remove " + sym + " from the watchlist?")) return;
+  await api("/api/watchlist/" + encodeURIComponent(sym), { method: "DELETE" }); if (SEL === sym) { SEL = null; $("#detail").classList.add("hidden"); } loadWatchlist();
+} }, "✕");
+
+$("#addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const symbol = $("#addSym").value.trim(); if (!symbol) return;
+  const btn = e.submitter; btn.disabled = true; $("#addErr").classList.add("hidden");
+  try { await api("/api/watchlist", { method: "POST", body: JSON.stringify({ symbol, group: $("#addGrp").value }) }); $("#addSym").value = ""; await loadWatchlist(); api("/api/run/scan", { method: "POST" }).catch(() => {}); }
+  catch (err) { $("#addErr").textContent = err.message; $("#addErr").classList.remove("hidden"); }
+  btn.disabled = false;
+});
+
+/* ------------------------------------------------------------ ticker detail */
+async function openTicker(sym) {
+  SEL = sym; renderWatchlist();
+  const card = $("#detail"); card.classList.remove("hidden");
+  card.replaceChildren(h("div", { class: "bd muted" }, "Loading " + sym + "…"));
+  let a; try { a = await api("/api/ticker/" + encodeURIComponent(sym)); } catch (e) { card.replaceChildren(h("div", { class: "bd err" }, e.message)); return; }
+  const t = a.tech, c = t.chart;
+  const kpi = (n, v, k) => h("div", { class: "kpi" }, h("span", {}, n), h("b", { class: k || "" }, v));
+  const fund = a.fund || {};
+  const fundRows = [["trailingPE", "P/E", v => fmt(v, 1)], ["forwardPE", "Fwd P/E", v => fmt(v, 1)], ["priceToBook", "P/B", v => fmt(v, 2)],
+    ["returnOnEquity", "ROE", v => fmt(v * 100, 1) + "%"], ["debtToEquity", "Debt/Equity", v => fmt(v, 0) + "%"],
+    ["revenueGrowth", "Revenue growth", v => pct(v * 100)], ["earningsGrowth", "Earnings growth", v => pct(v * 100)],
+    ["profitMargins", "Profit margin", v => fmt(v * 100, 1) + "%"], ["dividendYield", "Dividend yield", v => fmt(v, 2) + "%"],
+    ["nextEarnings", "Next earnings", v => String(v).slice(0, 10)], ["sector", "Sector", v => v]].filter(([k]) => fund[k] != null);
+  card.replaceChildren(
+    h("div", { class: "hd" }, h("div", {}, h("h2", {}, sym, " ", h("span", { class: "muted", style: "font-weight:400" }, a.name && a.name !== sym ? a.name : "")),
+      h("div", { class: "faint", style: "font-size:12px" }, "Updated ", a.updated_at, " UTC · bar ", t.date)), scoreTag(a.score, a.label)),
+    h("div", { class: "bd col" },
+      a.note ? h("div", { class: "note" }, h("div", { class: "faint", style: "font-size:12px" }, "From the daily report", LAST && LAST.report_day ? " of " + LAST.report_day : ""), a.note) : null,
+      h("div", { class: "kpis" },
+        kpi("Price", price(t.price) + " " + (a.currency || "")), kpi("Day", pct(t.change_pct), cls(t.change_pct)),
+        kpi("1 year", pct(t.ret_1y), cls(t.ret_1y)), kpi("RSI (14)", fmt(t.rsi, 0)),
+        kpi("Support (20 d)", price(t.support)), kpi("Resistance (20 d)", price(t.resistance)),
+        kpi("52 w high", price(t.high_52w)), kpi("From high", pct(t.pct_from_high), cls(t.pct_from_high)),
+        kpi("Volatility (yr)", fmt(t.volatility, 0) + "%"), kpi("Volume vs avg", t.vol_ratio == null ? "—" : fmt(t.vol_ratio, 1) + "×")),
+      h("div", {}, h("h3", {}, "Price & moving averages"),
+        lineChart({ width: card.clientWidth - 34, dates: c.dates, series: [
+          { name: "Close", short: "Close", values: c.close, color: "var(--s1)" },
+          { name: "50-day avg", short: "50 d", values: c.sma50, color: "var(--s2)" },
+          { name: "200-day avg", short: "200 d", values: c.sma200, color: "var(--s3)" }], fmtY: v => price(v) })),
+      h("div", {}, h("h3", {}, "RSI (14)"),
+        lineChart({ width: card.clientWidth - 34, dates: c.dates, series: [{ name: "RSI", values: c.rsi, color: "var(--s1)" }], height: 130, yMin: 0, yMax: 100,
+          refs: [{ v: 70, label: "70 overbought" }, { v: 30, label: "30 oversold" }], fmtY: v => fmt(v, 0) })),
+      h("div", { class: "two" },
+        h("div", {}, h("h3", {}, "Technical score ", h("span", { class: "mono" }, String(t.score))), h("ul", { class: "reasons" }, (t.reasons || []).map(r => h("li", {}, r)))),
+        h("div", {}, h("h3", {}, "Fundamentals ", fund.score != null ? h("span", { class: "mono" }, String(fund.score)) : ""),
+          fundRows.length ? h("table", {}, h("tbody", {}, fundRows.map(([k, n, f]) => h("tr", { style: "cursor:default" }, h("td", { class: "muted" }, n), h("td", { class: "num" }, f(fund[k]))))))
+            : h("p", { class: "muted" }, a.class === "equity" ? "Run the daily report to load fundamentals." : "Not applicable to " + (a.class || "this asset") + "."),
+          (fund.reasons || []).length ? h("ul", { class: "reasons" }, fund.reasons.map(r => h("li", {}, r))) : null)),
+      h("div", { class: "news" }, h("h3", {}, "News ",
+        a.sentiment && a.sentiment.score != null ? h("span", { class: "tag " + (a.sentiment.score > 0.15 ? "bull" : a.sentiment.score < -0.15 ? "bear" : "neu") }, "sentiment " + (a.sentiment.score > 0 ? "+" : "") + a.sentiment.score) : ""),
+        a.sentiment && a.sentiment.summary ? h("p", { class: "muted", style: "margin:0 0 8px" }, a.sentiment.summary) : null,
+        (a.news || []).length ? h("ul", {}, a.news.map(n => h("li", {},
+          /^https?:\/\//.test(n.url || "") ? h("a", { href: n.url, target: "_blank", rel: "noopener noreferrer" }, n.title) : n.title,
+          " ", h("span", { class: "faint" }, "· ", n.source || "", n.published ? " · " + new Date(n.published).toLocaleDateString() : ""),
+          n.sentiment != null ? h("span", { class: n.sentiment > 0.15 ? "up" : n.sentiment < -0.15 ? "down" : "faint" }, " ", (n.sentiment > 0 ? "+" : "") + n.sentiment) : null)))
+          : h("p", { class: "muted" }, "No news loaded yet: it comes with the daily report.")))
+  );
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ------------------------------------------------------------ alerts */
+function alertRow(a) {
+  return h("div", { class: "alert" + (a.seen || (LAST && LAST.hosted) ? "" : " unseen") },
+    sevTag(a.severity),
+    h("div", {}, h("button", { class: "link sym", onclick: () => { setTab("watch"); openTicker(a.symbol); } }, a.symbol), " ", a.message),
+    h("div", { class: "meta" }, a.price != null ? "at " + price(a.price) + " · " : "", "bar ", a.bar_date, " · ", new Date(a.created_at + "Z").toLocaleString()));
+}
+async function loadAlerts(all) {
+  const list = await api("/api/alerts?limit=" + (all ? 300 : 15));
+  const box = all ? $("#alertsAll") : $("#alertsMini");
+  box.replaceChildren(...(list.length ? list.map(alertRow) : [h("div", { class: "empty" }, "No alerts yet. The scanner checks every few minutes.")]));
+}
+$("#markRead").addEventListener("click", async () => { await api("/api/alerts/seen", { method: "POST", body: "{}" }); loadAlerts(true); loadAlerts(false); poll(); });
+
+/* ------------------------------------------------------------ report */
+async function loadReport(day) {
+  const { report: r, days } = await api("/api/report" + (day ? "?day=" + day : ""));
+  $("#repDay").replaceChildren(...days.map(d => h("option", { value: d, selected: r && d === r.day ? "" : null }, d)));
+  if (!r) { $("#repBody").replaceChildren(h("div", { class: "empty" }, "No report yet. It runs at the scheduled time, or press “Run daily report”.")); return; }
+  $("#repTitle").textContent = "Daily report · " + r.day;
+  const rows = Object.values(r.data.rows).sort((a, b) => (b.score ?? -999) - (a.score ?? -999));
+  $("#repBody").replaceChildren(
+    h("p", { style: "font-size:15px;margin-top:0" }, r.overview),
+    r.data.watch && r.data.watch.length ? h("div", {}, h("h3", {}, "What to watch"), h("ul", {}, r.data.watch.map(w => h("li", {}, w)))) : null,
+    h("h3", { style: "margin-top:18px" }, "Tickers by signal"),
+    h("div", { style: "overflow-x:auto" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Ticker"), h("th", {}, "Signal"), h("th", { class: "num" }, "Tech"), h("th", { class: "num" }, "News"), h("th", { class: "num" }, "Fund."), h("th", {}, "Note"))),
+      h("tbody", {}, rows.map(x => h("tr", { onclick: () => { setTab("watch"); openTicker(x.symbol); } },
+        h("td", { class: "sym" }, x.symbol, h("small", {}, x.name !== x.symbol ? x.name : "")),
+        h("td", {}, scoreTag(x.score, x.label)),
+        h("td", { class: "num" }, x.tech.score),
+        h("td", { class: "num" }, x.sentiment && x.sentiment.score != null ? x.sentiment.score : "—"),
+        h("td", { class: "num" }, x.fund && x.fund.score != null ? x.fund.score : "—"),
+        h("td", { style: "white-space:normal;min-width:320px" }, x.note)))))),
+    h("p", { class: "faint", style: "font-size:12px" }, r.data.disclaimer, " Created ", r.created_at, " UTC."));
+}
+$("#repDay").addEventListener("change", e => loadReport(e.target.value));
+
+/* ------------------------------------------------------------ backtest */
+let STRATS = null;
+async function loadStrategies() {
+  if (STRATS) return; STRATS = await api("/api/strategies");
+  $("#btStrat").replaceChildren(...Object.entries(STRATS).map(([k, s]) => h("option", { value: k }, s.label)));
+  renderParams();
+}
+function renderParams() {
+  const s = STRATS[$("#btStrat").value];
+  $("#btParams").replaceChildren(...Object.entries(s.params).map(([k, v]) => h("label", { class: "f" }, k, h("input", { type: "number", name: k, value: v, style: "width:70px" }))));
+  $("#btHelp").textContent = s.help;
+}
+$("#btStrat").addEventListener("change", renderParams);
+$("#btForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const params = {}; $("#btParams").querySelectorAll("input").forEach(i => params[i.name] = Number(i.value));
+  const btn = e.submitter; btn.disabled = true; $("#btOut").replaceChildren(h("div", { class: "job" }, h("div", { class: "spin" }), "Running…"));
+  try {
+    const r = await api("/api/backtest", { method: "POST", body: JSON.stringify({ symbol: $("#btSym").value.trim(), strategy: $("#btStrat").value, params, period: $("#btPeriod").value, fee_bps: Number($("#btFee").value) }) });
+    const kpi = (n, v, k) => h("div", { class: "kpi" }, h("span", {}, n), h("b", { class: k || "" }, v));
+    $("#btOut").replaceChildren(
+      h("p", { class: "muted", style: "margin-top:0" }, `${r.label} on ${$("#btSym").value.toUpperCase()} · ${r.start} → ${r.end} · ${r.bars} bars · fee ${r.fee_bps} bps per trade`),
+      h("div", { class: "kpis" },
+        kpi("Strategy return", pct(r.total_return), cls(r.total_return)), kpi("Buy & hold", pct(r.buy_hold_return), cls(r.buy_hold_return)),
+        kpi("CAGR", pct(r.cagr), cls(r.cagr)), kpi("Max drawdown", pct(r.max_drawdown), "down"), kpi("Buy & hold drawdown", pct(r.buy_hold_max_drawdown), "down"),
+        kpi("Sharpe", fmt(r.sharpe, 2)), kpi("Trades", r.trades + (r.open_trade ? " (1 open)" : "")), kpi("Win rate", r.win_rate == null ? "—" : fmt(r.win_rate, 0) + "%"),
+        kpi("Time in market", fmt(r.exposure, 0) + "%")),
+      h("h3", { style: "margin-top:16px" }, "Growth of 1"),
+      lineChart({ width: $("#btOut").clientWidth, dates: r.curve.dates, series: [
+        { name: "Strategy", values: r.curve.strategy, color: "var(--s1)" },
+        { name: "Buy & hold", values: r.curve.buy_hold, color: "var(--s2)" }], height: 260, fmtY: v => fmt(v, 2) + "×" }));
+  } catch (err) { $("#btOut").replaceChildren(h("div", { class: "err" }, err.message)); }
+  btn.disabled = false;
+});
+
+/* ------------------------------------------------------------ buttons + polling */
+$("#btnScan").addEventListener("click", () => api("/api/run/scan", { method: "POST" }).then(poll).catch(e => alert(e.message)));
+$("#btnReport").addEventListener("click", () => {
+  const fresh = LAST && LAST.report_day === new Date().toLocaleDateString("en-CA");
+  if (fresh && !confirm("Today's report exists. Start a fresh one?")) return;
+  api("/api/run/report", { method: "POST", body: JSON.stringify({ fresh: !!fresh }) }).then(poll).catch(e => alert(e.message));
+});
+
+let SEQ = 0, LAST = null, lastJob = null;
+async function poll() {
+  let s; try { s = await api("/api/state?since=" + SEQ); } catch { return; }
+  LAST = s;
+  const llm = s.llm, sc = s.schedule;
+  document.body.classList.toggle("hosted", s.hosted);
+  $("#pills").replaceChildren(...(s.hosted ? [
+    h("span", { class: "pill on" }, "Live prices · refresh every 15 min"),
+    h("span", { class: "pill" }, "Report ", h("b", {}, s.report_day || "–"))] : [
+    h("span", { class: "pill " + (llm.up ? "on" : "off"), title: llm.up ? "" : "Start it with `ollama serve`" }, h("b", {}, llm.provider), " ", llm.model, llm.up ? "" : " (down)"),
+    h("span", { class: "pill " + (sc.on ? "on" : "off") }, sc.on ? `Report ${sc.report_time} · scan every ${sc.scan_every_min || "–"} min` : "Scheduler off")]),
+    ...(sc.last_scan ? [h("span", { class: "pill" }, "Last scan ", h("b", {}, new Date(sc.last_scan).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })))] : []));
+  const b = $("#badge"); b.textContent = s.unseen; b.classList.toggle("hidden", !s.unseen || s.hosted);
+  const j = s.job, running = j && j.status === "running";
+  $("#job").replaceChildren(...(j ? [running ? h("div", { class: "spin" }) : null, h("span", { class: j.status === "error" ? "err" : "muted" },
+    j.label, " · ", j.status === "error" ? j.error : j.status)] : []));
+  $("#btnScan").disabled = $("#btnReport").disabled = !!running;
+  const log = $("#log");
+  for (const l of s.logs) { log.append(h("div", { class: l.level }, `${l.t} ${l.src}: ${l.msg}`)); SEQ = l.seq; }
+  while (log.childElementCount > 300) log.firstChild.remove();
+  if (s.logs.length) log.scrollTop = log.scrollHeight;
+  // a job just finished: refresh what it changed
+  const key = j ? j.id + j.status : null;
+  if (lastJob && key !== lastJob && j && j.status !== "running") {
+    loadWatchlist(); loadAlerts(false); if (SEL) openTicker(SEL); if (TAB === "report") loadReport(); if (TAB === "alerts") loadAlerts(true);
+  }
+  lastJob = key;
+}
+(async () => {
+  $("#wl").replaceChildren(h("tbody", {}, h("tr", {}, h("td", { class: "empty" }, "Loading prices…"))));
+  await poll();
+  const fail = e => { $("#addErr").textContent = "Couldn't load data: " + e.message; $("#addErr").classList.remove("hidden"); };
+  await loadWatchlist().catch(fail);
+  loadAlerts(false).catch(fail);
+  poll();
+  if (LAST && LAST.hosted) setInterval(() => { if (!document.hidden) { loadWatchlist().catch(() => {}); loadAlerts(false).catch(() => {}); poll(); } }, 15 * 60 * 1000);
+  else setInterval(poll, 2500);
+})();
+</script>
+</body>
+</html>
